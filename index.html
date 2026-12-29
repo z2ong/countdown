@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#10131b">
+  <title>Server Cycle Tracker</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script defer src="script.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Server Cycle Tracker home">
+        <span class="brand-mark">◷</span>
+        <span>SERVER<span class="brand-muted">TRACKER</span></span>
+      </a>
+      <div class="topbar-right">
+        <span class="storage-indicator"><span class="status-dot"></span> Saved in this browser</span>
+        <button class="button button-quiet" id="notificationsButton" type="button">Enable alerts</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">LIVE MONITORING</p>
+          <h1>Server cycle overview</h1>
+          <p class="subheading">Track countdowns, wishing windows, and cycle history across all nine servers.</p>
+        </div>
+        <div class="clock-panel">
+          <span class="clock-label">LOCAL TIME</span>
+          <strong id="currentClock">--:--:--</strong>
+          <span id="currentDate" class="clock-date">Loading date…</span>
+        </div>
+      </section>
+
+      <section class="stats-grid" aria-label="Server summary">
+        <article class="stat-card">
+          <span class="stat-label">TRACKED SERVERS</span>
+          <strong id="trackedCount">0 <small>/ 9</small></strong>
+          <span class="stat-foot">With an active observation</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">IN WISHING WINDOW</span>
+          <strong id="wishingCount">0</strong>
+          <span class="stat-foot"><span class="legend-dot wishing-dot"></span> Active wishing periods</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">NEXT PHASE CHANGE</span>
+          <strong id="nextChange">—</strong>
+          <span class="stat-foot" id="nextChangeServer">No active timers</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">COMPLETED CYCLES</span>
+          <strong id="cycleCount">0</strong>
+          <span class="stat-foot">Across all tracked servers</span>
+        </article>
+      </section>
+
+      <section class="section-block">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">NINE INDEPENDENT TIMERS</p>
+            <h2>Server status</h2>
+          </div>
+          <div class="toolbar">
+            <label class="sort-control">Sort
+              <select id="sortSelect">
+                <option value="server">Server number</option>
+                <option value="next">Next phase change</option>
+                <option value="wishing">Wishing first</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div id="serverGrid" class="server-grid"></div>
+      </section>
+
+      <section class="section-block timeline-section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">UPCOMING 60 MINUTES</p>
+            <h2>Server timeline</h2>
+            <p class="section-description">Each row shows the predicted countdown and wishing phases for that server.</p>
+          </div>
+          <div class="timeline-legend">
+            <span><i class="legend-dot countdown-dot"></i> Countdown</span>
+            <span><i class="legend-dot wishing-dot"></i> Wishing</span>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div id="timelineChart" class="timeline-chart">
+            <div class="empty-chart">Register an observation for a server to see its timeline.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block history-section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">OBSERVATIONS & EVENTS</p>
+            <h2>Event history</h2>
+            <p class="section-description">Observations are recorded separately from automatically predicted phase changes.</p>
+          </div>
+          <div class="toolbar">
+            <select id="historyFilter" aria-label="Filter event history">
+              <option value="all">All servers</option>
+              <option value="1">Server 1</option><option value="2">Server 2</option>
+              <option value="3">Server 3</option><option value="4">Server 4</option>
+              <option value="5">Server 5</option><option value="6">Server 6</option>
+              <option value="7">Server 7</option><option value="8">Server 8</option>
+              <option value="9">Server 9</option>
+            </select>
+            <button class="button button-secondary" id="exportButton" type="button">Export CSV</button>
+          </div>
+        </div>
+        <div class="history-card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Time</th><th>Server</th><th>Event</th><th>Details</th><th>Source</th></tr>
+              </thead>
+              <tbody id="historyBody">
+                <tr><td colspan="5" class="empty-table">No events recorded yet. Register your first observation above.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="history-footer">
+            <span id="historyCount">0 events</span>
+            <button class="text-button danger-text" id="clearHistoryButton" type="button">Clear event history</button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>Server Cycle Tracker</span>
+        <span>10-minute countdown · 3-minute wishing period · 13-minute cycle</span>
+      </footer>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="confirmDialog" class="confirm-dialog">
+    <form method="dialog">
+      <h3 id="dialogTitle">Confirm action</h3>
+      <p id="dialogMessage">Are you sure?</p>
+      <div class="dialog-actions">
+        <button class="button button-secondary" value="cancel">Cancel</button>
+        <button class="button button-danger" id="dialogConfirm" value="confirm">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
