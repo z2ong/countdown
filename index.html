@@ -107,6 +107,43 @@
         </div>
       </section>
 
+      <section class="section-block history-section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">OBSERVATIONS & EVENTS</p>
+            <h2>Event history</h2>
+            <p class="section-description">Observations are recorded separately from automatically predicted phase changes.</p>
+          </div>
+          <div class="toolbar">
+            <select id="historyFilter" aria-label="Filter event history">
+              <option value="all">All servers</option>
+              <option value="1">Server 1</option><option value="2">Server 2</option>
+              <option value="3">Server 3</option><option value="4">Server 4</option>
+              <option value="5">Server 5</option><option value="6">Server 6</option>
+              <option value="7">Server 7</option><option value="8">Server 8</option>
+              <option value="9">Server 9</option>
+            </select>
+            <button class="button button-secondary" id="exportButton" type="button">Export CSV</button>
+          </div>
+        </div>
+        <div class="history-card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Time</th><th>Server</th><th>Event</th><th>Details</th><th>Source</th></tr>
+              </thead>
+              <tbody id="historyBody">
+                <tr><td colspan="5" class="empty-table">No events recorded yet. Register your first observation above.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="history-footer">
+            <span id="historyCount">0 events</span>
+            <button class="text-button danger-text" id="clearHistoryButton" type="button">Clear event history</button>
+          </div>
+        </div>
+      </section>
+
       <footer class="footer">
         <span>Server Cycle Tracker</span>
         <span>10-minute countdown · 3-minute wishing period · 13-minute cycle</span>
