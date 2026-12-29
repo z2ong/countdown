@@ -14,7 +14,7 @@
     <header class="topbar">
       <a class="brand" href="#" aria-label="Server Cycle Tracker home">
         <span class="brand-mark">◷</span>
-        <span>SERVER<span class="brand-muted">TRACKER</span></span>
+        <span>Hierarchy of Magic<span class="brand-muted"> TRACKER</span></span>
       </a>
       <div class="topbar-right">
         <span class="storage-indicator"><span class="status-dot"></span> Saved in this browser</span>
@@ -27,7 +27,7 @@
         <div>
           <p class="eyebrow">LIVE MONITORING</p>
           <h1>Server cycle overview</h1>
-          <p class="subheading">Track countdowns, wishing windows, and cycle history across all nine servers.</p>
+          <p class="subheading">Track countdowns, wishing windows, and cycle history across your servers.</p>
         </div>
         <div class="clock-panel">
           <span class="clock-label">LOCAL TIME</span>
@@ -39,7 +39,7 @@
       <section class="stats-grid" aria-label="Server summary">
         <article class="stat-card">
           <span class="stat-label">TRACKED SERVERS</span>
-          <strong id="trackedCount">0 <small>/ 9</small></strong>
+          <strong id="trackedCount">0 <small>/ 0</small></strong>
           <span class="stat-foot">With an active observation</span>
         </article>
         <article class="stat-card">
@@ -62,9 +62,11 @@
       <section class="section-block">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">NINE INDEPENDENT TIMERS</p>
+            <p class="eyebrow">CUSTOMIZABLE SERVER TRACKING</p>
             <h2>Server status</h2>
+            <p class="section-description">Add, rename, and manage your server timers.</p>
           </div>
+
           <div class="toolbar">
             <label class="sort-control">Sort
               <select id="sortSelect">
@@ -73,6 +75,14 @@
                 <option value="wishing">Wishing first</option>
               </select>
             </label>
+
+            <button class="button button-primary" id="addServerButton" type="button">
+              + Add Server
+            </button>
+
+            <button class="button" id="removeEmptyServersButton" type="button">
+              Remove Empty Servers
+            </button>
           </div>
         </div>
         <div id="serverGrid" class="server-grid"></div>

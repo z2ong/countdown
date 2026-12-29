@@ -169,3 +169,48 @@ td:first-child { font-family: var(--mono); color: var(--muted); }
   .footer { flex-direction: column; }
   .timeline-legend { padding-bottom: 0; }
 }
+
+/* Custom server management */
+
+.card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.server-name-input {
+  min-width: 0;
+  width: 55%;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 5px 7px;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.server-name-input:hover,
+.server-name-input:focus {
+  border-color: #46536a;
+  outline: none;
+  background: #202938;
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.remove-server-button {
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+.remove-server-button:hover {
+  opacity: 1;
+}

@@ -19,8 +19,11 @@
 
   function makeDefaultState() {
     return {
+      nextServerId: 10,
+
       servers: Array.from({ length: 9 }, (_, index) => ({
         id: index + 1,
+        name: `Server ${index + 1}`,
         phase: null,
         endAt: null,
         observedAt: null,
@@ -28,29 +31,51 @@
         cyclesCompleted: 0,
         history: []
       })),
+
       events: []
     };
   }
 
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
+
       if (!raw) return makeDefaultState();
+
       const parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.servers) || parsed.servers.length !== 9) {
+
+      if (!parsed || !Array.isArray(parsed.servers)) {
         return makeDefaultState();
       }
+
       parsed.events = Array.isArray(parsed.events) ? parsed.events : [];
-      parsed.servers = parsed.servers.map((server, index) => ({
-        id: index + 1,
-        phase: server.phase === "countdown" || server.phase === "wishing" ? server.phase : null,
+
+      parsed.servers = parsed.servers.map(server => ({
+        id: server.id,
+        name: server.name || `Server ${server.id}`,
+        phase: server.phase === "countdown" || server.phase === "wishing"
+          ? server.phase : null,
         endAt: Number.isFinite(server.endAt) ? server.endAt : null,
         observedAt: Number.isFinite(server.observedAt) ? server.observedAt : null,
         lastObservedPhase: server.lastObservedPhase || null,
-        cyclesCompleted: Number.isFinite(server.cyclesCompleted) ? server.cyclesCompleted : 0,
+        cyclesCompleted: Number.isFinite(server.cyclesCompleted)
+          ? server.cyclesCompleted : 0,
         history: Array.isArray(server.history) ? server.history : []
       }));
+
+      const highestId = parsed.servers.reduce(
+        (highest, server) => Math.max(highest, server.id),
+        0
+      );
+
+      parsed.nextServerId = Math.max(
+        Number(parsed.nextServerId) || 10,
+        highestId + 1
+      );
+
       return parsed;
+
     } catch (error) {
       console.warn("Could not load saved tracker data:", error);
       return makeDefaultState();
@@ -100,6 +125,7 @@
     const event = {
       id: `${timestamp}-${server.id}-${Math.random().toString(36).slice(2, 8)}`,
       serverId: server.id,
+      serverName: server.name,
       type,
       title,
       details,
@@ -156,8 +182,7 @@
   function notifyPhaseChange(server, message) {
     if (!notificationsEnabled || !("Notification" in window) ||
         Notification.permission !== "granted") return;
-    new Notification(`Server ${server.id}: ${message}`, {
-      body: message === "Wishing period started"
+        new Notification(`${server.name}: ${message}`, {      body: message === "Wishing period started"
         ? "The 3-minute wishing window is now active."
         : "A new 10-minute countdown has started."
     });
@@ -175,6 +200,132 @@
     const match = String(value).trim().match(/^(\d{1,2}):([0-5]\d)$/);
     if (!match) return null;
     return Number(match[1]) * 60 + Number(match[2]);
+  }
+
+  function addServer() {
+  // Find the lowest available server number, starting at 1.
+  const usedIds = new Set(state.servers.map(server => server.id));
+
+  let id = 1;
+
+  while (usedIds.has(id)) {
+    id++;
+  }
+
+  const server = {
+    id,
+    name: `Server ${id}`,
+    phase: null,
+    endAt: null,
+    observedAt: null,
+    lastObservedPhase: null,
+    cyclesCompleted: 0,
+    history: []
+  };
+
+  state.servers.push(server);
+
+  saveState();
+  updateHistoryFilter();
+  renderAll();
+
+  showToast(`${server.name} added.`);
+}
+
+  function removeEmptyServers() {
+    const emptyServers = state.servers.filter(server =>
+      !server.observedAt &&
+      (!server.history || server.history.length === 0) &&
+      (server.cyclesCompleted || 0) === 0
+    );
+
+    if (emptyServers.length === 0) {
+      showToast("No empty servers to remove.");
+      return;
+    }
+
+    const confirmed = confirm(
+      `Remove all ${emptyServers.length} empty server cards?`
+    );
+
+    if (!confirmed) return;
+
+    state.servers = state.servers.filter(server =>
+      !emptyServers.includes(server)
+    );
+
+    saveState();
+    updateHistoryFilter();
+    renderAll();
+
+    showToast(`Removed ${emptyServers.length} empty server cards.`);
+  }
+
+  function renameServer(serverId, newName) {
+    const server = state.servers.find(item => item.id === serverId);
+
+    if (!server) return;
+
+    const name = newName.trim();
+
+    if (!name) {
+      showToast("Server name cannot be empty.");
+      return;
+    }
+
+    server.name = name;
+
+    saveState();
+    renderAll();
+
+    showToast("Server renamed.");
+  }
+
+
+  function removeServer(serverId) {
+    const server = state.servers.find(item => item.id === serverId);
+
+    if (!server) return;
+
+    confirmAction(
+      "Remove server?",
+      `Are you sure you want to remove "${server.name}"? Its timer will stop. Existing event history will be retained.`,
+      () => {
+        state.servers = state.servers.filter(item => item.id !== serverId);
+
+        saveState();
+        updateHistoryFilter();
+        renderAll();
+
+        showToast(`${server.name} removed.`);
+      }
+    );
+  }
+
+
+  function updateHistoryFilter() {
+    const filter = $("#historyFilter");
+    const currentValue = filter.value;
+
+    filter.innerHTML = '<option value="all">All servers</option>';
+
+    state.servers.forEach(server => {
+      const option = document.createElement("option");
+
+      option.value = server.id;
+      option.textContent = server.name;
+
+      filter.appendChild(option);
+    });
+
+    if (
+      currentValue === "all" ||
+      state.servers.some(server => String(server.id) === currentValue)
+    ) {
+      filter.value = currentValue;
+    } else {
+      filter.value = "all";
+    }
   }
 
   function registerObservation(serverId, phase, timeString) {
@@ -261,8 +412,26 @@
     return `
       <article class="server-card ${server.phase === "wishing" ? "is-wishing" : ""} ${!tracked ? "is-untracked" : ""}" data-server-id="${server.id}">
         <div class="card-top">
-          <span class="server-name">SERVER ${String(server.id).padStart(2, "0")}</span>
-          <span class="phase-pill ${phaseClass}">${phaseLabel}</span>
+          <input
+            class="server-name-input"
+            type="text"
+            name="serverName"
+            value="${escapeHtml(server.name)}"
+            aria-label="Server name"
+            maxlength="40"
+          >
+
+          <div class="card-actions">
+            <button
+              class="text-button danger-text remove-server-button"
+              type="button"
+              data-server-id="${server.id}"
+              title="Remove server"
+            >
+              Remove
+            </button>
+            <span class="phase-pill ${phaseClass}">${phaseLabel}</span>
+          </div>
         </div>
         <div class="timer-row">
           <svg class="timer-svg" viewBox="0 0 72 72" aria-label="Server ${server.id} phase progress">
@@ -331,6 +500,16 @@
       }
     });
 
+    const activeIds = new Set(state.servers.map(server => server.id));
+
+    gridNode.querySelectorAll(".server-card").forEach(node => {
+      const id = Number(node.dataset.serverId);
+
+      if (!activeIds.has(id)) {
+        node.remove();
+      }
+    });
+
     grid.selectAll(".observation-form")
       .on("submit", function(event) {
         event.preventDefault();
@@ -346,12 +525,31 @@
 
         form.elements.time.value = "";
       });
+    
+    grid.selectAll(".server-name-input")
+      .on("change", function() {
+        const serverId = Number(this.closest(".server-card").dataset.serverId);
+
+        renameServer(serverId, this.value);
+      });
+
+    grid.selectAll(".remove-server-button")
+      .on("click", function() {
+        const serverId = Number(this.dataset.serverId);
+
+        removeServer(serverId);
+      });
 
     updateRings(now);
   }
 
 
   function updateCardContents(node, server, now) {
+    const nameInput = node.querySelector(".server-name-input");
+
+    if (document.activeElement !== nameInput) {
+      nameInput.value = server.name;
+    }
     const tracked = Boolean(server.phase && server.endAt);
     const remaining = tracked ? getRemaining(server, now) : null;
     const phaseClass = tracked ? server.phase : "untracked";
@@ -414,12 +612,12 @@
       .map(server => ({ server, endAt: server.endAt }))
       .sort((a, b) => a.endAt - b.endAt)[0];
 
-    $("#trackedCount").innerHTML = `${tracked.length} <small>/ 9</small>`;
+    $("#trackedCount").innerHTML = `${tracked.length} <small>/ ${state.servers.length}</small>`;
     $("#wishingCount").textContent = wishing.length;
     $("#cycleCount").textContent = cycles;
     $("#nextChange").textContent = next ? formatTime(getRemaining(next.server, now)) : "—";
     $("#nextChangeServer").textContent = next
-      ? `Server ${next.server.id} · ${next.server.phase === "countdown" ? "Wishing begins" : "Countdown begins"}`
+      ? `${next.server.name} · ${next.server.phase === "countdown" ? "Wishing begins" : "Countdown begins"}`
       : "No active timers";
   }
 
@@ -486,7 +684,7 @@
       .attr("x", margin.left - 12)
       .attr("y", server => y(server.id) + y.bandwidth() / 2 + 3)
       .attr("text-anchor", "end")
-      .text(server => `Server ${server.id}`);
+      .text(server => server.name);
 
     const rows = svg.append("g");
     state.servers.forEach(server => {
@@ -507,7 +705,7 @@
         .attr("height", y.bandwidth())
         .attr("fill", d => COLORS[d.phase])
         .append("title")
-        .text(d => `Server ${server.id}: ${d.phase} · ${formatClock(d.start)}–${formatClock(d.end)}`);
+        .text(d => `${server.name}: ${d.phase} · ${formatClock(d.start)}–${formatClock(d.end)}`);
     });
 
     svg.append("line")
@@ -518,34 +716,47 @@
 
   function renderHistory() {
     const filter = $("#historyFilter").value;
-    const events = state.events.filter(event => filter === "all" || event.serverId === Number(filter));
+
+    const events = state.events.filter(event =>
+      filter === "all" || event.serverId === Number(filter)
+    );
+
     const visible = events.slice(0, 100);
     const tbody = d3.select("#historyBody");
 
+    // Clear existing rows before rendering.
+    tbody.selectAll("*").remove();
+
     if (!visible.length) {
-      tbody.html('<tr><td colspan="5" class="empty-table">No events match this filter.</td></tr>');
+      tbody.append("tr")
+        .append("td")
+        .attr("colspan", 5)
+        .attr("class", "empty-table")
+        .text("No events match this filter.");
     } else {
       tbody.selectAll("tr")
         .data(visible, event => event.id)
-        .join(
-          enter => enter.append("tr"),
-          update => update,
-          exit => exit.remove()
-        )
+        .join("tr")
         .html(event => {
           const tagClass = event.type === "observation" ? "observation" :
             event.type === "cycle" ? "cycle" : "transition";
-          const source = event.type === "observation" ? "Manual observation" : "Calculated";
+
+          const source = event.type === "observation"
+            ? "Manual observation"
+            : "Calculated";
+
           return `
             <td>${formatDateTime(event.timestamp)}</td>
-            <td>Server ${event.serverId}</td>
-            <td><span class="event-tag ${tagClass}">${event.title}</span></td>
+            <td>${escapeHtml(event.serverName || `Server ${event.serverId}`)}</td>
+            <td><span class="event-tag ${tagClass}">${escapeHtml(event.title)}</span></td>
             <td>${escapeHtml(event.details)}</td>
             <td>${source}</td>
           `;
         });
     }
-    $("#historyCount").textContent = `${events.length} event${events.length === 1 ? "" : "s"} · showing ${visible.length}`;
+
+    $("#historyCount").textContent =
+      `${events.length} event${events.length === 1 ? "" : "s"} · showing ${visible.length}`;
   }
 
   function escapeHtml(value) {
@@ -565,7 +776,7 @@
     const headers = ["Timestamp", "Server", "Event", "Details", "Source"];
     const rows = state.events.map(event => [
       new Date(event.timestamp).toISOString(),
-      `Server ${event.serverId}`,
+      event.serverName || `Server ${event.serverId}`,
       event.title,
       event.details,
       event.type === "observation" ? "Manual observation" : "Calculated"
@@ -621,28 +832,44 @@
   }
 
   function tick() {
-    const now = Date.now();
-    let changed = false;
-    state.servers.forEach(server => {
-      if (advanceServer(server, now)) changed = true;
-    });
+    try {
+      const now = Date.now();
+      let changed = false;
 
-    if (changed) saveState();
+      state.servers.forEach(server => {
+        if (advanceServer(server, now)) {
+          changed = true;
+        }
+      });
 
-    const second = Math.floor(now / 1000);
-    updateClock();
+      if (changed) saveState();
 
-    // Rebuild the SVG timeline every 5 seconds; update cards each second.
-    if (second !== lastRenderedSecond) {
-      renderCards(now);
-      renderStats(now);
-      updateRings(now);
-      if (second % 5 === 0) renderTimeline(now);
-      if (changed) renderHistory();
-      lastRenderedSecond = second;
+      const second = Math.floor(now / 1000);
+
+      updateClock();
+
+      if (second !== lastRenderedSecond) {
+        renderCards(now);
+        renderStats(now);
+        updateRings(now);
+
+        if (second % 5 === 0) {
+          renderTimeline(now);
+        }
+
+        if (changed) {
+          renderHistory();
+        }
+
+        lastRenderedSecond = second;
+      }
+    } catch (error) {
+      console.error("Timer update failed:", error);
     }
   }
 
+  $("#addServerButton").addEventListener("click", addServer);
+  $("#removeEmptyServersButton").addEventListener("click", removeEmptyServers);
   $("#sortSelect").addEventListener("change", () => renderCards());
   $("#historyFilter").addEventListener("change", renderHistory);
   $("#exportButton").addEventListener("click", exportCSV);
@@ -669,6 +896,7 @@
   });
   if (caughtUp) saveState();
 
+  updateHistoryFilter();
   renderAll();
   updateClock();
   setInterval(tick, 250);
